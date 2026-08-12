@@ -15,10 +15,11 @@ class McpToolsTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             {tool.name for tool in tools},
-            {"hello", "add", "think", "thinkWithProgress"},
+            {"hello", "add", "think", "thinkSync", "thinkWithProgress"},
         )
         wait_tools = {tool.name: tool for tool in tools if tool.name.startswith("think")}
         self.assertEqual(wait_tools["think"].execution.taskSupport, "optional")
+        self.assertIsNone(wait_tools["thinkSync"].execution)
         self.assertEqual(
             wait_tools["thinkWithProgress"].execution.taskSupport,
             "optional",
@@ -35,6 +36,15 @@ class McpToolsTest(unittest.IsolatedAsyncioTestCase):
     async def test_think_completes_after_zero_seconds(self) -> None:
         async with Client(mcp) as client:
             result = await client.call_tool("think", {"seconds": 0})
+
+        self.assertEqual(
+            result.content[0].text,
+            "Finished thinking after 0 seconds.",
+        )
+
+    async def test_think_sync_completes_without_task_support(self) -> None:
+        async with Client(mcp) as client:
+            result = await client.call_tool("thinkSync", {"seconds": 0})
 
         self.assertEqual(
             result.content[0].text,
