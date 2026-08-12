@@ -24,7 +24,7 @@ Seconds = Annotated[
 ]
 
 mcp = FastMCP(
-    name="sample-mcp",
+    name="simple-testing-mcp",
     version="0.1.0",
     instructions="Provides sample tools for greetings, arithmetic, and timed waits.",
     strict_input_validation=True,
@@ -43,16 +43,28 @@ def add(a: int | float, b: int | float) -> str:
     return f"Result: {a + b}"
 
 
-@mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
+@mcp.tool(
+    annotations=READ_ONLY_ANNOTATIONS,
+    task=True,
+    output_schema=None,
+)
 async def think(seconds: Seconds) -> str:
-    """Wait for the requested number of seconds, then respond."""
+    """Wait for the requested duration, optionally as an MCP background task."""
     await asyncio.sleep(seconds)
     return f"Finished thinking after {seconds:g} seconds."
 
 
-@mcp.tool(name="thinkWithProgress", annotations=READ_ONLY_ANNOTATIONS)
-async def think_with_progress(seconds: Seconds, ctx: Context) -> str:
-    """Wait while reporting percentage progress to capable MCP clients."""
+@mcp.tool(
+    name="thinkWithProgress",
+    annotations=READ_ONLY_ANNOTATIONS,
+    task=True,
+    output_schema=None,
+)
+async def think_with_progress(
+    seconds: Seconds,
+    ctx: Context,
+) -> str:
+    """Wait while reporting percentage progress, optionally as a background task."""
     loop = asyncio.get_running_loop()
     start = loop.time()
     # Limit updates to ten per second and 100 overall to avoid flooding clients.
@@ -61,11 +73,11 @@ async def think_with_progress(seconds: Seconds, ctx: Context) -> str:
     for update in range(1, update_count + 1):
         target = start + seconds * update / update_count
         await asyncio.sleep(max(0, target - loop.time()))
-        progress = round(update * 100 / update_count)
+        percent = round(update * 100 / update_count)
         await ctx.report_progress(
-            progress=progress,
+            progress=percent,
             total=100,
-            message=f"{progress}% complete",
+            message=f"{percent}% complete",
         )
 
     return f"Finished thinking after {seconds:g} seconds."

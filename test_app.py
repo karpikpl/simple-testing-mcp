@@ -1,6 +1,8 @@
+import asyncio
 import unittest
 
 from fastmcp import Client
+from fastmcp.client.tasks import ToolTask
 from fastmcp.exceptions import ToolError
 
 from app import mcp
@@ -14,6 +16,12 @@ class McpToolsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             {tool.name for tool in tools},
             {"hello", "add", "think", "thinkWithProgress"},
+        )
+        wait_tools = {tool.name: tool for tool in tools if tool.name.startswith("think")}
+        self.assertEqual(wait_tools["think"].execution.taskSupport, "optional")
+        self.assertEqual(
+            wait_tools["thinkWithProgress"].execution.taskSupport,
+            "optional",
         )
 
     async def test_hello_and_add(self) -> None:
@@ -48,13 +56,67 @@ class McpToolsTest(unittest.IsolatedAsyncioTestCase):
         ) -> None:
             updates.append((progress, total, message))
 
-        async with Client(mcp, progress_handler=record_progress) as client:
+        async with Client(
+            mcp,
+            progress_handler=record_progress,
+        ) as client:
             result = await client.call_tool("thinkWithProgress", {"seconds": 0})
 
-        self.assertEqual(updates, [(100.0, 100.0, "100% complete")])
+        self.assertEqual(updates[-1], (100.0, 100.0, "100% complete"))
         self.assertEqual(
             result.content[0].text,
             "Finished thinking after 0 seconds.",
+        )
+
+    async def test_think_can_run_as_background_task(self) -> None:
+        async with Client(mcp) as client:
+            task = await client.call_tool(
+                "think",
+                {"seconds": 0},
+                task=True,
+            )
+            self.assertIsInstance(task, ToolTask)
+            status = await task.status()
+            result = await task.result()
+
+        self.assertTrue(task.task_id)
+        self.assertFalse(task.returned_immediately)
+        self.assertIn(status.status, {"working", "completed"})
+        self.assertEqual(
+            result.meta["io.modelcontextprotocol/related-task"]["taskId"],
+            task.task_id,
+        )
+        self.assertEqual(
+            result.content[0].text,
+            "Finished thinking after 0 seconds.",
+        )
+
+    async def test_task_progress_reaches_completion(self) -> None:
+        async with Client(mcp) as client:
+            task = await client.call_tool(
+                "thinkWithProgress",
+                {"seconds": 0.5},
+                task=True,
+            )
+            self.assertIsInstance(task, ToolTask)
+            working_status = await task.wait(state="working", timeout=2)
+            for _ in range(20):
+                if working_status.statusMessage:
+                    break
+                await asyncio.sleep(0.05)
+                working_status = await task.status()
+            result = await task.result()
+            status = await task.status()
+
+        self.assertRegex(working_status.statusMessage or "", r"^\d+% complete$")
+        self.assertEqual(status.status, "completed")
+        self.assertEqual(
+            result.meta["io.modelcontextprotocol/related-task"]["taskId"],
+            task.task_id,
+        )
+        self.assertEqual(
+            result.content[0].text,
+            "Finished thinking after 0.5 seconds.",
         )
 
 

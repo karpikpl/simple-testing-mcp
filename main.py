@@ -1,5 +1,5 @@
 def main():
-    print("Hello from sample-mcp!")
+    print("Hello from simple-testing-mcp!")
 
 
 if __name__ == "__main__":
