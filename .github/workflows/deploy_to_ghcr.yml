@@ -39,7 +39,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           labels: |
-            org.opencontainers.image.title=sample-mcp
+            org.opencontainers.image.title=simple-testing-mcp
             org.opencontainers.image.description=Minimal MCP server sample
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
