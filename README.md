@@ -23,13 +23,15 @@ MCP endpoint is `/mcp`.
 - `hello`: returns a greeting.
 - `add`: adds two numbers.
 - `think`: waits for the requested non-negative number of seconds.
+- `thinkSync`: waits synchronously and does not advertise MCP task support.
 - `thinkWithProgress`: waits while reporting percentage completion.
 
-Both wait tools support the preview
+`think` and `thinkWithProgress` support the preview
 MCP tasks capability from protocol `2025-11-25`. Capable clients can start
 either tool as a background task, poll its status, and retrieve its final result
 with `io.modelcontextprotocol/related-task` metadata. Calls without task
-augmentation continue to run synchronously.
+augmentation continue to run synchronously. `thinkSync` provides an explicitly
+non-task-capable baseline for testing task proxies and synchronous timeout paths.
 
 The default `memory://` task backend is intended for this single-process sample.
 For persistent or horizontally scaled deployments, set

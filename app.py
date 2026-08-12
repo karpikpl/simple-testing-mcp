@@ -55,6 +55,16 @@ async def think(seconds: Seconds) -> str:
 
 
 @mcp.tool(
+    name="thinkSync",
+    annotations=READ_ONLY_ANNOTATIONS,
+)
+async def think_sync(seconds: Seconds) -> str:
+    """Wait synchronously without advertising MCP task support."""
+    await asyncio.sleep(seconds)
+    return f"Finished thinking after {seconds:g} seconds."
+
+
+@mcp.tool(
     name="thinkWithProgress",
     annotations=READ_ONLY_ANNOTATIONS,
     task=True,
